@@ -102,6 +102,25 @@ class MotionDetector:
             cv2.MORPH_ELLIPSE, (cfg.morph_kernel, cfg.morph_kernel)
         )
 
+    def _is_valid_contour(self, contour: np.ndarray, frame_area: int, scale: float) -> Box | None:
+        """Filtra contornos por área, razão de aspecto e preenchimento (visão clássica)."""
+        c_area = cv2.contourArea(contour)
+        if c_area < self.cfg.min_contour_area * scale * scale:
+            return None
+        box = cv2.boundingRect(contour)
+        _, _, bw, bh = box
+        if bw <= 0 or bh <= 0:
+            return None
+        box_area = bw * bh
+        if box_area > self.cfg.max_box_area_ratio * frame_area:
+            return None
+        aspect = bw / bh
+        if not (self.cfg.min_aspect_ratio <= aspect <= self.cfg.max_aspect_ratio):
+            return None
+        if (c_area / box_area) < self.cfg.min_contour_extent:
+            return None
+        return box
+
     def apply(self, frame: np.ndarray) -> MotionResult:
         h, w = frame.shape[:2]
         s = self.cfg.motion_scale
@@ -119,11 +138,10 @@ class MotionDetector:
         clean = cv2.dilate(clean, self.kernel, iterations=2)
 
         contours, _ = cv2.findContours(clean, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        # Área e distância estão em pixels do frame; convertemos para a escala reduzida.
+        small_area = small.shape[0] * small.shape[1]
         boxes = [
-            cv2.boundingRect(c)
-            for c in contours
-            if cv2.contourArea(c) >= self.cfg.min_contour_area * s * s
+            b for c in contours
+            if (b := self._is_valid_contour(c, small_area, s)) is not None
         ]
         boxes = merge_boxes(boxes, int(self.cfg.merge_distance * s))
 

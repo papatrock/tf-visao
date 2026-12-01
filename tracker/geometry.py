@@ -27,6 +27,11 @@ def overlap_ratio(a: Box, b: Box) -> float:
     return intersection(a, b) / area(a) if area(a) > 0 else 0.0
 
 
+def symmetric_overlap(a: Box, b: Box) -> float:
+    """Maior fração de sobreposição entre `a` e `b` (detecta caixas aninhadas)."""
+    return max(overlap_ratio(a, b), overlap_ratio(b, a))
+
+
 def union_box(a: Box, b: Box) -> Box:
     x1 = min(a[0], b[0])
     y1 = min(a[1], b[1])

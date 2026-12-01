@@ -79,7 +79,13 @@ class DogClassifier:
         self.crops_processed += len(crops)
         return probs[:, IMAGENET_DOG_CLASSES].sum(axis=1)
 
-    def classify(self, frame: np.ndarray, boxes: list[Box], regions: list[Box]) -> list[Detection | None]:
+    def classify(
+        self,
+        frame: np.ndarray,
+        boxes: list[Box],
+        regions: list[Box],
+        thresholds: list[float] | None = None,
+    ) -> list[Detection | None]:
         """Para cada região, um `Detection` se for cachorro, ou None.
 
         `regions` são os recortes (caixa + margem) que a rede vê; `boxes` são
@@ -90,7 +96,8 @@ class DogClassifier:
             return []
         crops = [frame[y:y + h, x:x + w] for (x, y, w, h) in regions]
         probs = self.dog_probability(crops)
+        lims = thresholds if thresholds is not None else [self.cfg.dog_threshold] * len(boxes)
         return [
-            Detection(box=box, label="cachorro", conf=float(p)) if p >= self.cfg.dog_threshold else None
-            for box, p in zip(boxes, probs)
+            Detection(box=box, label="cachorro", conf=float(p)) if p >= lim else None
+            for box, p, lim in zip(boxes, probs, lims)
         ]

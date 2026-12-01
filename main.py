@@ -27,10 +27,10 @@ def parse_args():
                    help="resnet18 (rápida) ou resnet50 (mais precisa, mais lenta)")
     p.add_argument("--limiar", type=float, default=0.5,
                    help="probabilidade mínima para considerar o recorte um cachorro")
-    p.add_argument("--tracker", default="KCF", choices=["KCF", "CSRT"],
-                   help="KCF (rápido) ou CSRT (mais preciso, bem mais lento)")
-    p.add_argument("--reconfirm-every", type=int, default=30,
-                   help="a cada N frames a IA reconfirma os cachorros rastreados")
+    p.add_argument("--tracker", default="CSRT", choices=["KCF", "CSRT"],
+                   help="CSRT (mais preciso, padrão) ou KCF (mais rápido)")
+    p.add_argument("--reconfirm-every", type=int, default=45,
+                   help="a cada N frames verifica/reconfirma os cachorros rastreados")
     p.add_argument("--save-stages", type=int, default=5,
                    help="quantos frames ter as etapas salvas como imagem (0 = nenhum)")
     p.add_argument("--width", type=int, default=640,
@@ -123,6 +123,7 @@ def main():
     print(f"  frames processados : {stats['frames']}")
     print(f"  IA rodou em        : {stats['frames_with_ai']} frames ({stats['ai_frame_pct']}%)")
     print(f"  recortes p/ a IA   : {stats['crops_to_ai']}")
+    print(f"  evitados p/ visão  : {stats['ai_skipped_by_vision']}")
     print(f"  frames sem nada    : {stats['frames_skipped']}")
     print(f"  cachorros rastreados: {stats['tracks_created']}")
     print(f"  velocidade         : {stats['fps_processing']} FPS")

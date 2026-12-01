@@ -34,22 +34,45 @@ class Config:
     # --- Método "mog2" ---
     # Quantos frames o MOG2 usa para "lembrar" como é o fundo.
     mog2_history: int = 500
-    # Limiar de variância: maior = menos sensível (ignora pequenas mudanças).
-    mog2_var_threshold: float = 16.0
+    # Limiar de variância: maior = menos sensível (ignora pequenas mudanças/vento).
+    mog2_var_threshold: float = 24.0
     # O MOG2 marca sombras com valor 127; com isso ligado conseguimos removê-las.
     mog2_detect_shadows: bool = True
     # Frames iniciais em que só deixamos o MOG2 aprender o fundo
     # (no começo ele acha que tudo é movimento).
-    warmup_frames: int = 30
+    warmup_frames: int = 15
+    # Busca o cachorro já no frame 0 (grade multi-escala filtrada por textura + GrabCut),
+    # evitando esperar o aquecimento e pegando cachorros que já começam parados.
+    init_first_frame: bool = True
+    first_frame_min_conf: float = 0.72
 
     # ---------- Etapa clássica: limpeza da máscara (morfologia) ----------
     # Tamanho do elemento estruturante (elipse) usado na abertura/fechamento.
     morph_kernel: int = 5
     # Contornos com área menor que isso (em pixels do frame) são considerados ruído.
-    min_contour_area: int = 800
+    min_contour_area: int = 1000
+    # Filtros geométricos clássicos para descartar ruído/reflexos antes da IA:
+    # razão de aspecto (largura/altura) fora dessa faixa não parece um cachorro.
+    min_aspect_ratio: float = 0.25
+    max_aspect_ratio: float = 4.0
+    # Preenchimento mínimo (área do contorno / área da caixa): descarta ruído esparso.
+    min_contour_extent: float = 0.2
+    # Caixa maior que essa fração do frame provavelmente é mudança global de luz.
+    max_box_area_ratio: float = 0.35
     # Caixas de movimento a menos de N pixels uma da outra são unidas
     # (um animal costuma gerar vários pedaços de máscara).
-    merge_distance: int = 20
+    merge_distance: int = 25
+
+    # ---------- Filtros clássicos antes de chamar a IA ----------
+    # Quantos frames seguidos um movimento novo precisa existir antes de ir à IA
+    # (elimina piscadas de luz e ruído de 1 frame; 1 desativa o filtro).
+    min_motion_persistence: int = 2
+    candidate_match_iou: float = 0.25
+    candidate_max_age: int = 2
+    # Cache negativo: se a IA disse "não é cachorro", ignora movimento nessa
+    # região por N frames (curto para reavaliar se o cachorro mudar de pose).
+    rejected_ttl: int = 12
+    rejected_iou: float = 0.45
 
     # ---------- Etapa moderna: classificador "é cachorro?" ----------
     # A ResNet só confirma; o retângulo vem da máscara de movimento
@@ -59,25 +82,34 @@ class Config:
     # Probabilidade mínima (soma das 118 raças do ImageNet) para ser cachorro.
     dog_threshold: float = 0.5
     # Margem extra (fração do tamanho) em volta da região antes de recortar:
-    # a máscara costuma cortar partes do animal, a margem dá contexto.
-    crop_margin: float = 0.25
-    # Lado mínimo do recorte enviado à IA (recortes minúsculos classificam mal).
-    min_crop_size: int = 160
+    # dá contexto suficiente para cachorros distantes sem englobar o frame todo.
+    crop_margin: float = 0.2
+    # Lado mínimo do recorte enviado à IA.
+    min_crop_size: int = 112
 
     # ---------- Etapa clássica: rastreamento (OpenCV) ----------
-    # "KCF" (rápido, menos robusto) ou "CSRT" (mais preciso, bem mais lento:
-    # medimos o CSRT ocupando 2/3 do tempo total). A reconfirmação pela IA
-    # compensa a menor robustez do KCF.
-    tracker_type: str = "KCF"
+    # "CSRT" (mais robusto a rotação, escala e mudança de pose) ou "KCF" (mais leve).
+    tracker_type: str = "CSRT"
     # Máximo de animais seguidos ao mesmo tempo (cada tracker custa tempo).
     max_tracks: int = 10
-    # A cada N frames a IA reconfirma se o objeto rastreado ainda é um cachorro.
-    reconfirm_every: int = 30
+    # A cada N frames verifica se o objeto rastreado ainda é o mesmo.
+    reconfirm_every: int = 45
+    # Reconfirmação clássica por histograma HSV (distância de Bhattacharyya):
+    # se a aparência continuar parecida (distância <= limiar), pula a IA.
+    max_hist_distance: float = 0.42
+    # Se houver caixa de movimento com IoU >= limiar, reancora o tracker nela
+    # para corrigir deriva sem precisar chamar a IA.
+    motion_reanchor_iou: float = 0.35
+    # Máximo de reconfirmações só com visão clássica antes de forçar 1 checagem na IA.
+    max_classical_reconfirms: int = 5
     # Quantas reconfirmações seguidas podem falhar antes de descartar o track.
-    max_misses: int = 2
+    max_misses: int = 3
+    # Fração máxima da máscara de movimento antes de considerar que a câmera mexeu
+    # (nesse caso não cria novos candidatos de fundo).
+    max_camera_motion_ratio: float = 0.35
     # Região de movimento que sobrepõe um track mais que isso já está
     # "coberta" e não é enviada à IA de novo.
-    covered_overlap: float = 0.5
-    # IoU acima do qual uma confirmação nova é considerada o mesmo animal de um
-    # track existente (evita criar dois trackers para o mesmo animal).
-    duplicate_iou: float = 0.3
+    covered_overlap: float = 0.3
+    # Sobreposição acima da qual uma confirmação nova é considerada o mesmo animal
+    # de um track existente (evita criar dois trackers para o mesmo animal).
+    duplicate_iou: float = 0.15
