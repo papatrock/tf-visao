@@ -98,9 +98,11 @@ class HybridPipeline:
                 default=None,
             )
             if match is not None:
-                # Atualiza a caixa e renova o TTL enquanto o não-cachorro continuar lá.
+                # Acompanha o objeto rejeitado, mas NÃO renova o TTL: depois de
+                # `rejected_ttl` frames ele volta para a IA. Se renovasse, um
+                # cachorro classificado errado uma vez (ex.: de costas) e que
+                # continuasse andando nunca mais seria reavaliado.
                 match.box = b
-                match.ttl = self.cfg.rejected_ttl
                 self.stats.ai_skipped_by_vision += 1
             else:
                 kept.append(b)

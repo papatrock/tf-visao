@@ -1,0 +1,4 @@
+# Só para gerar o gabarito (YOLO em todo frame); o tracker em si não usa.
+# Depois de instalar, reinstale o OpenCV contrib (ver README):
+#   pip install --force-reinstall --no-deps opencv-contrib-python
+ultralytics

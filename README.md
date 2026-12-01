@@ -50,9 +50,11 @@ Por frame:
      Sombras (valor 127) são descartadas com um limiar.
 2. **Morfologia** (clássico, aula 3): abertura remove ruído pontual,
    fechamento preenche buracos, dilatação junta pedaços do mesmo animal.
-   Contornos pequenos são descartados e caixas próximas são unidas.
+   Contornos pequenos, com proporção estranha ou pouco preenchidos são
+   descartados, e caixas próximas são unidas.
 3. **Trackers do OpenCV** (clássico) avançam os cachorros já confirmados.
-   O padrão é o KCF (rápido); o CSRT é mais preciso, mas bem mais lento.
+   O padrão é o CSRT (mais robusto a mudança de pose); o KCF é bem mais
+   rápido. Se o tracker falha, tenta se recuperar pela máscara de movimento.
 4. A IA só roda se:
    - houver movimento **não coberto** por nenhum cachorro já rastreado, ou
    - algum cachorro estiver há `N` frames sem ser reconfirmado (corrige a
@@ -67,6 +69,19 @@ Por frame:
      para 224×224, a entrada da ResNet.
 6. Confirmação nova vira um track; reconfirmação reinicia o tracker;
    reconfirmações que falham seguidas removem o track.
+
+Filtros clássicos extras, todos para chamar a IA ainda menos:
+- **Persistência:** um movimento novo só vai para a IA se durar pelo menos
+  2 frames seguidos (elimina piscadas de luz e ruído).
+- **Cache de rejeitados:** região que a IA disse "não é cachorro" é ignorada
+  por 12 frames e depois volta a ser avaliada.
+- **Reconfirmação por histograma:** na hora de reconfirmar, se as cores do
+  recorte (histograma HSV, distância de Bhattacharyya) ainda parecem as da
+  última confirmação, a IA não é chamada. A cada 5 reconfirmações desse tipo,
+  a IA é forçada a checar.
+- **Busca no primeiro frame:** para achar cachorros que já começam parados,
+  a ResNet roda uma vez numa grade de janelas do frame 0 (ignorando áreas
+  lisas pelo Laplaciano), e a caixa é refinada com GrabCut.
 
 Se não há movimento e nenhum cachorro sendo seguido, o frame é pulado.
 
@@ -99,8 +114,13 @@ tracker/
   pipeline.py         # máquina de estados que junta tudo + contador
   geometry.py         # IoU, união de caixas, recorte com margem
   viz.py              # desenho do vídeo e figuras das etapas para os slides
+  video.py            # leitura de vídeo reduzida (mesma regra para tudo)
+gabarito.py           # referência: YOLO em todo frame (só para avaliar)
+avaliar.py            # compara configurações do pipeline com o gabarito
+gabarito/             # caixas de referência por vídeo (.json versionado)
+docs/metodologia.md   # ideia, métodos e avaliação (base para o relatório)
 videos/               # vídeos de entrada (não versionados)
-outputs/              # resultados (não versionados)
+outputs*/             # resultados (não versionados)
 relatorio/            # relatório em LaTeX (template SBC)
 ```
 
@@ -140,3 +160,36 @@ comparar `media` e `mog2` no mesmo vídeo):
 
 Na primeira execução os pesos da ResNet são baixados automaticamente
 (~45 MB, em `~/.cache/torch`).
+
+## Avaliação
+
+Pergunta: **o quanto o pipeline híbrido se aproxima do resultado de rodar a
+IA em todo frame, usando o mínimo possível de IA?**
+
+1. **Gabarito** (`gabarito.py`): roda um YOLO (`yolo11m`, maior e mais
+   preciso que o necessário em tempo real) em **todo frame**, só na classe
+   cachorro. Salva as caixas em `gabarito/<video>.json` e um vídeo
+   `gabarito/<video>.mp4` para conferir no olhômetro. O gabarito também erra:
+   usem só vídeos em que ele parece correto.
+2. **Avaliação** (`avaliar.py`): roda cada experimento (lista no topo do
+   arquivo) em todos os vídeos e compara, frame a frame, com o gabarito.
+   Conta como "bateu" se IoU >= 0,3 ou se o centro da caixa cair dentro da
+   do gabarito (a caixa do pipeline vem da máscara e nunca é idêntica).
+   Gera `outputs/avaliacao/resumo.md` (tabela) e `resultados.csv` (por vídeo).
+
+Métricas: **IA %** e **recortes** (custo), **precisão**, **recall** e **F1**
+(concordância com o gabarito) e **FPS**. Os experimentos mudam **um fator de
+cada vez** a partir da configuração base.
+
+O gabarito precisa do `ultralytics`, que não é dependência do tracker:
+
+```bash
+pip install -r requirements-gabarito.txt
+# o ultralytics traz o opencv-python comum, que esconde os trackers; reinstale o contrib:
+pip uninstall -y opencv-python opencv-python-headless
+pip install --force-reinstall --no-deps opencv-contrib-python
+
+python gabarito.py                     # todos os vídeos de videos/ (uma vez só)
+python avaliar.py                      # todos os experimentos
+python avaliar.py --exp base reconfirma_15 --max-frames 300   # teste rápido
+```

@@ -11,8 +11,10 @@ __pycache__/
 # Dados e resultados
 videos/*
 !videos/.gitkeep
-outputs/
+outputs*/
 *.pt
+# Gabarito: o .json é versionado; o vídeo de conferência não.
+gabarito/*.mp4
 
 # LaTeX
 relatorio/*.aux
