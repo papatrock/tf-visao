@@ -58,6 +58,10 @@ EXPERIMENTOS: dict[str, dict] = {
     "sem_cache_rejeitados": {"rejected_ttl": 0},
     "sem_reconf_histograma": {"max_classical_reconfirms": 0},
     "sem_busca_1o_frame": {"init_first_frame": False},
+    # Combinação das mudanças que melhoraram sozinhas na 1ª rodada (2026-12-01)
+    "combinado": {"tracker_type": "KCF", "dog_threshold": 0.7, "reconfirm_every": 30},
+    "combinado_media": {"tracker_type": "KCF", "dog_threshold": 0.7, "reconfirm_every": 30,
+                        "motion_method": "media"},
 }
 
 
@@ -138,6 +142,9 @@ def main():
     refs = {p.stem: json.loads(p.read_text()) for p in sorted(args.gabarito_dir.glob("*.json"))}
     if args.videos:
         refs = {k: v for k, v in refs.items() if k in args.videos}
+    for name in [k for k, v in refs.items() if not (args.videos_dir / v["video"]).exists()]:
+        print(f"AVISO: gabarito de '{name}' sem o vídeo em {args.videos_dir}/; pulando.")
+        del refs[name]
     if not refs:
         raise SystemExit("Nenhum gabarito encontrado. Rode antes: python gabarito.py")
     args.output_dir.mkdir(parents=True, exist_ok=True)

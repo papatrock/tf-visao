@@ -271,7 +271,8 @@ saber o efeito de cada mudança isoladamente.
 | | `sem_reconf_histograma` | toda reconfirmação usa a IA |
 | | `sem_busca_1o_frame` | desliga a busca no frame 0 |
 
-São 13 configurações × 5 vídeos = 65 execuções.
+São 13 configurações × 5 vídeos = 65 execuções, mais 2 combinações das
+mudanças que melhoraram sozinhas (`combinado`, `combinado_media`).
 
 **Gráfico principal sugerido:** IA % (eixo x) × F1 (eixo y), um ponto por
 experimento e o gabarito em (100%, 1). Mostra o trade-off entre custo e
@@ -281,19 +282,76 @@ e se algum piora a concordância.
 ### 3.5 Vídeos
 
 Todos de câmera parada, reduzidos para 640 px de largura e no máximo 25 FPS.
+Dois vídeos que pareciam **gerados por IA** foram descartados (podem ter
+artefatos que não representam câmeras reais).
 
 | Vídeo | Duração | Observação |
 |---|---|---|
-| `golden_puppycam.mp4` | 45 s | câmera de pet, de dia |
-| `noturno_quarto_bebe.mp4` | 15 s | visão noturna (P&B), vertical |
-| `noturno_seguranca.mp4` | 10 s | visão noturna, vertical |
-| `ring_mercy_gatos.mp4` | 75 s | **tem gatos**: testa se só cachorro é aceito |
-| `teste2.mp4` | 42 s | — |
+| `golden_puppycam.mp4` | 45 s | câmera de pet, sala, de dia |
+| `ring_mercy_gatos.mp4` | 75 s | sala; **tem gatos**: testa se só cachorro é aceito |
+| `teste2.mp4` | 42 s | sala, lente olho de peixe; cachorro chega a encostar na lente |
+| `campainha_golden.mp4` | 48 s | **externo** (campainha Ring): sol, árvores; cachorro se aproxima da câmera |
+| `campainha_cachorro.mp4` | 19 s | **externo** (campainha Ring), contraluz; cachorro pequeno e distante no início |
 
 ### 3.6 Resultados
 
-*(preencher depois de rodar `python avaliar.py`; a tabela sai em
-`outputs/avaliacao/resumo.md`)*
+Primeira rodada (2026-12-01), 4 vídeos, 3.938 frames. Tabela gerada por
+`python avaliar.py` (em `outputs/avaliacao/resumo.md`; por vídeo em
+`resultados.csv`). A avaliação é determinística: repetir a base dá o mesmo
+resultado.
+
+| Experimento | IA % | Recortes | Precisão | Recall | F1 | FPS |
+|---|---|---|---|---|---|---|
+| gabarito (YOLO em todo frame) | 100 | 3938 | 1 | 1 | 1 | 6,7 |
+| **base** | 6,07 | 530 | 0,629 | 0,848 | 0,723 | 53,7 |
+| reconfirma_15 | 7,49 | 585 | 0,707 | 0,802 | 0,751 | 59,9 |
+| reconfirma_30 | 6,55 | 539 | 0,690 | 0,826 | 0,752 | 55,6 |
+| reconfirma_90 | 5,66 | 504 | 0,575 | 0,860 | 0,689 | 49,1 |
+| fundo_media | 6,07 | 502 | 0,670 | 0,758 | 0,711 | 55,9 |
+| **tracker_kcf** | 5,94 | 521 | **0,800** | 0,840 | **0,820** | **112,9** |
+| resnet50 | 6,40 | 539 | 0,498 | 0,388 | 0,436 | 60,0 |
+| limiar_0.3 | 6,35 | 538 | 0,604 | 0,851 | 0,706 | 52,4 |
+| limiar_0.7 | 5,71 | 511 | 0,739 | 0,864 | 0,797 | 54,7 |
+| sem_persistencia | 7,26 | 612 | 0,610 | 0,842 | 0,708 | 51,5 |
+| sem_cache_rejeitados | 15,01 | 1065 | 0,609 | 0,838 | 0,705 | 47,0 |
+| sem_reconf_histograma | 7,92 | 600 | 0,697 | 0,821 | 0,754 | 55,9 |
+| sem_busca_1o_frame | 5,64 | 269 | 0,553 | 0,793 | 0,651 | 60,7 |
+| combinado (KCF + limiar 0,7 + reconf. 30) | 6,22 | 529 | 0,843 | 0,800 | 0,821 | 116,7 |
+| combinado + fundo `media` | 6,37 | 515 | 0,866 | 0,520 | 0,650 | 106,0 |
+
+**Principais achados:**
+
+1. **A tese se confirma:** a base chama a IA em **~6% dos frames**, com
+   F1 0,72 de concordância, e é **~8× mais rápida** que o gabarito (54 contra
+   6,7 FPS). Com KCF, F1 0,82 a ~17× a velocidade do gabarito.
+2. **KCF é a melhor mudança isolada:** F1 0,72 → 0,82 (sobretudo precisão,
+   0,63 → 0,80) e o dobro da velocidade. Melhorou em 3 dos 4 vídeos e empatou
+   no outro. Os outros ganhos (limiar 0,7, reconfirmação a cada 30) **não se
+   somam** ao do KCF: a combinação ficou igual ao KCF sozinho.
+3. **Cache de rejeitados é o filtro clássico que mais economiza:** sem ele, a
+   IA roda em 15% dos frames (2,5× mais) e o F1 não melhora.
+4. **Busca no primeiro frame:** responde por **metade dos recortes** (530 → 269
+   sem ela), mas sem ela o F1 cai de 0,72 para 0,65 (no vídeo do quarto, de
+   0,66 para 0,36: o cachorro já começa deitado). Observação para o texto: a
+   métrica "IA %" conta frames, e a busca é um frame só com centenas de
+   recortes; por isso **recortes** é a melhor medida de custo de IA.
+5. **Reconfirmação por histograma:** economiza IA (7,9% → 6,1%) com uma perda
+   pequena de F1 (0,75 → 0,72).
+6. **Frequência de reconfirmação:** 15 e 30 frames concordam mais que 45;
+   90 piora. Mais IA, mais concordância, como esperado, mas com ganho pequeno.
+7. **Fundo `media` (só técnicas de aula):** sozinho fica quase igual ao MOG2
+   (F1 0,71 contra 0,72), mas combinado com KCF e limiar 0,7 o recall cai
+   para 0,52. Os parâmetros interagem.
+8. **ResNet-50 não é "pior":** seus pesos (versão V2, treinada com *label
+   smoothing*) dão probabilidades mais baixas para o mesmo cachorro (ex.:
+   0,50 e 0,61 contra 0,91 e 0,94 da ResNet-18), e os limiares calibrados
+   para a ResNet-18 (0,5, e 0,72 no primeiro frame) a cortam. No vídeo da
+   Ring, F1 0,0. Comparação justa exigiria recalibrar os limiares.
+
+**Cuidados:** só 4 vídeos, e os parâmetros foram escolhidos olhando os mesmos
+vídeos em que foram medidos (resultado otimista; idealmente validar em vídeos
+separados). A precisão relativamente baixa da base inclui erros do próprio
+gabarito (ex.: cachorro encostado na lente, que o YOLO não detecta).
 
 ---
 

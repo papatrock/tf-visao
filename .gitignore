@@ -9,8 +9,9 @@ __pycache__/
 .venv/
 
 # Dados e resultados
-videos/*
-!videos/.gitkeep
+# Vídeos reduzidos (640 px) são versionados; os originais, não.
+videos/originais/
+*:Zone.Identifier
 outputs*/
 *.pt
 # Gabarito: o .json é versionado; o vídeo de conferência não.
