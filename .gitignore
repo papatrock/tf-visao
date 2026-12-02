@@ -15,7 +15,7 @@ videos/originais/
 outputs*/
 *.pt
 # Gabarito: o .json é versionado; o vídeo de conferência não.
-gabarito/*.mp4
+#gabarito/*.mp4
 
 # LaTeX
 relatorio/*.aux
