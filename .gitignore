@@ -12,7 +12,7 @@ __pycache__/
 # Vídeos reduzidos (640 px) são versionados; os originais, não.
 videos/originais/
 *:Zone.Identifier
-outputs*/
+#outputs*/
 *.pt
 # Gabarito: o .json é versionado; o vídeo de conferência não.
 #gabarito/*.mp4

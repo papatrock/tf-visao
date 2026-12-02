@@ -1,0 +1,12 @@
+{
+  "frames": 632,
+  "frames_with_ai": 283,
+  "frames_skipped": 84,
+  "crops_to_ai": 317,
+  "tracks_created": 16,
+  "tracks_lost": 16,
+  "frames_mostly_motion": 202,
+  "ai_frame_pct": 44.78,
+  "seconds": 19.53,
+  "fps_processing": 32.37
+}

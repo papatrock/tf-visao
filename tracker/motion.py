@@ -68,6 +68,14 @@ class RunningAverageBackground:
 
         return diff.astype(np.uint8), binary.astype(np.uint8)
 
+    def background_image(self) -> np.ndarray | None:
+        return self.background
+
+    def prepare(self, img: np.ndarray) -> np.ndarray:
+        """Mesmo pré-processamento usado no fundo (para comparar com ele)."""
+        k = self.cfg.blur_kernel
+        return cv2.GaussianBlur(img, (k, k), 0).astype(np.float32)
+
 
 class Mog2Background:
     """Mistura de gaussianas por pixel (OpenCV). Fora da matéria."""
@@ -85,6 +93,13 @@ class Mog2Background:
         _, binary = cv2.threshold(raw, 200, 255, cv2.THRESH_BINARY)
         return raw, binary
 
+    def background_image(self) -> np.ndarray | None:
+        # Média das gaussianas mais prováveis de cada pixel: "a cena vazia".
+        return self.bg.getBackgroundImage()
+
+    def prepare(self, img: np.ndarray) -> np.ndarray:
+        return img.astype(np.float32)
+
 
 BACKGROUND_METHODS = {
     "media": RunningAverageBackground,
@@ -101,6 +116,27 @@ class MotionDetector:
         self.kernel = cv2.getStructuringElement(
             cv2.MORPH_ELLIPSE, (cfg.morph_kernel, cfg.morph_kernel)
         )
+        self._last_small: np.ndarray | None = None  # último frame na escala da máscara
+
+    def background_difference(self, box: Box) -> float | None:
+        """Quanto o conteúdo da caixa difere do fundo vazio (média de max_canal |frame - fundo|).
+
+        Perto de zero = a caixa mostra só o cenário (o animal não está mais lá).
+        Usa o último frame passado a `apply`, na mesma escala do modelo de fundo.
+        """
+        bg = self.bg.background_image()
+        if bg is None or self._last_small is None:
+            return None
+        s = self.cfg.motion_scale
+        x, y, w, h = (int(v * s) for v in box)
+        sh, sw = self._last_small.shape[:2]
+        x, y = max(0, x), max(0, y)
+        w, h = min(w, sw - x), min(h, sh - y)
+        if w < 2 or h < 2:
+            return None
+        cur = self.bg.prepare(self._last_small[y:y + h, x:x + w])
+        ref = bg[y:y + h, x:x + w].astype(np.float32)
+        return float(np.abs(cur - ref).max(axis=2).mean())
 
     def _is_valid_contour(self, contour: np.ndarray, frame_area: int, scale: float) -> Box | None:
         """Filtra contornos por área, razão de aspecto e preenchimento (visão clássica)."""
@@ -127,6 +163,7 @@ class MotionDetector:
         small = frame
         if s != 1.0:
             small = cv2.resize(frame, (int(w * s), int(h * s)), interpolation=cv2.INTER_AREA)
+        self._last_small = small
         raw, binary = self.bg.apply(small)
 
         # Morfologia (aula 3), igual para os dois métodos:

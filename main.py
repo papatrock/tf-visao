@@ -31,6 +31,10 @@ def parse_args():
                    help="CSRT (mais preciso, padrão) ou KCF (mais rápido)")
     p.add_argument("--reconfirm-every", type=int, default=45,
                    help="a cada N frames verifica/reconfirma os cachorros rastreados")
+    p.add_argument("--checa-fundo", action="store_true",
+                   help="na reconfirmação por histograma, confere se a caixa virou fundo vazio")
+    p.add_argument("--fator-reconfirmacao", type=float, default=0.5,
+                   help="fator do limiar na reconfirmação pela IA (1.0 = limiar cheio)")
     p.add_argument("--save-stages", type=int, default=5,
                    help="quantos frames ter as etapas salvas como imagem (0 = nenhum)")
     p.add_argument("--width", type=int, default=640,
@@ -48,6 +52,8 @@ def main():
         dog_threshold=args.limiar,
         tracker_type=args.tracker,
         reconfirm_every=args.reconfirm_every,
+        reconfirm_checks_background=args.checa_fundo,
+        reconfirm_threshold_factor=args.fator_reconfirmacao,
     )
 
     cap = cv2.VideoCapture(str(args.video))

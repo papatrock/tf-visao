@@ -157,7 +157,18 @@ A cada **45 frames**, cada track é reconfirmado:
    reancorado nela, corrigindo deriva.
 2. **A IA é forçada** depois de 5 reconfirmações seguidas só por histograma
    (ou quando o histograma não bate).
-3. Após **3 reconfirmações falhas** seguidas, o track é descartado.
+3. **Checagem de fundo vazio** (opção `reconfirm_checks_background`): antes
+   de aceitar o histograma, compara a caixa com o **modelo de fundo** (média
+   de `max_canal |frame − fundo|`). Se a diferença for < 5, a caixa mostra só
+   o cenário: o cachorro foi embora e a IA decide. Sem isso, como a caixa
+   (vinda da máscara) tem muito fundo, as cores mudavam pouco quando o
+   cachorro saía, e o histograma mantinha um track "zumbi" por ~225 frames.
+   Calibração: caixa vazia ≈ 3; com cachorro, em geral 7–30.
+4. Na reconfirmação pela IA, o limiar é multiplicado por
+   `reconfirm_threshold_factor` (0,5 = metade, para vistas de costas). Com
+   0,5, enfeites brancos de jardim chegaram a ser reconfirmados como cachorro
+   durante o vídeo inteiro; com 1,0 isso não acontece.
+5. Após **3 reconfirmações falhas** seguidas, o track é descartado.
 
 ### 2.8 Busca no primeiro frame (clássico + IA)
 
@@ -293,65 +304,122 @@ artefatos que não representam câmeras reais).
 | `campainha_golden.mp4` | 48 s | **externo** (campainha Ring): sol, árvores; cachorro se aproxima da câmera |
 | `campainha_cachorro.mp4` | 19 s | **externo** (campainha Ring), contraluz; cachorro pequeno e distante no início |
 
+**Vídeos de validação** (chegaram depois dos ajustes; usados só para conferir
+a configuração final, sem ajustar nada neles):
+
+| Vídeo | Duração | Observação |
+|---|---|---|
+| `cachorro_esperto.mp4` | 7,5 s | externo, vertical; golden grande e próximo |
+| `rottweiler_cctv.mp4` | 14 s | externo, vertical, **visto de cima** (CCTV); cachorro escuro. Últimos 5 s cortados (nada acontecia) |
+
 ### 3.6 Resultados
 
-Primeira rodada (2026-12-01), 4 vídeos, 3.938 frames. Tabela gerada por
-`python avaliar.py` (em `outputs/avaliacao/resumo.md`; por vídeo em
-`resultados.csv`). A avaliação é determinística: repetir a base dá o mesmo
-resultado.
+5 vídeos, 5.196 frames (2026-12-01). Tabelas geradas por `python avaliar.py`
+(em `outputs/avaliacao/resumo.md`; por vídeo em `resultados.csv`). A avaliação
+é determinística: repetir a base dá o mesmo resultado.
+
+**Rodada 1, um fator de cada vez:**
 
 | Experimento | IA % | Recortes | Precisão | Recall | F1 | FPS |
 |---|---|---|---|---|---|---|
-| gabarito (YOLO em todo frame) | 100 | 3938 | 1 | 1 | 1 | 6,7 |
-| **base** | 6,07 | 530 | 0,629 | 0,848 | 0,723 | 53,7 |
-| reconfirma_15 | 7,49 | 585 | 0,707 | 0,802 | 0,751 | 59,9 |
-| reconfirma_30 | 6,55 | 539 | 0,690 | 0,826 | 0,752 | 55,6 |
-| reconfirma_90 | 5,66 | 504 | 0,575 | 0,860 | 0,689 | 49,1 |
-| fundo_media | 6,07 | 502 | 0,670 | 0,758 | 0,711 | 55,9 |
-| **tracker_kcf** | 5,94 | 521 | **0,800** | 0,840 | **0,820** | **112,9** |
-| resnet50 | 6,40 | 539 | 0,498 | 0,388 | 0,436 | 60,0 |
-| limiar_0.3 | 6,35 | 538 | 0,604 | 0,851 | 0,706 | 52,4 |
-| limiar_0.7 | 5,71 | 511 | 0,739 | 0,864 | 0,797 | 54,7 |
-| sem_persistencia | 7,26 | 612 | 0,610 | 0,842 | 0,708 | 51,5 |
-| sem_cache_rejeitados | 15,01 | 1065 | 0,609 | 0,838 | 0,705 | 47,0 |
-| sem_reconf_histograma | 7,92 | 600 | 0,697 | 0,821 | 0,754 | 55,9 |
-| sem_busca_1o_frame | 5,64 | 269 | 0,553 | 0,793 | 0,651 | 60,7 |
-| combinado (KCF + limiar 0,7 + reconf. 30) | 6,22 | 529 | 0,843 | 0,800 | 0,821 | 116,7 |
-| combinado + fundo `media` | 6,37 | 515 | 0,866 | 0,520 | 0,650 | 106,0 |
+| gabarito (YOLO em todo frame) | 100 | 5196 | 1 | 1 | 1 | 6,6 |
+| **base** | 5,58 | 630 | 0,479 | 0,781 | 0,594 | 58,5 |
+| reconfirma_15 | 6,08 | 657 | 0,601 | 0,771 | 0,675 | 68,2 |
+| reconfirma_30 | 5,85 | 637 | 0,516 | 0,773 | 0,619 | 63,1 |
+| reconfirma_90 | 5,08 | 594 | 0,373 | 0,801 | 0,509 | 49,9 |
+| fundo_media | 5,08 | 556 | 0,445 | 0,649 | 0,528 | 63,6 |
+| tracker_kcf | 5,22 | 609 | 0,512 | 0,766 | 0,614 | 126,6 |
+| resnet50 | 5,20 | 607 | 0,425 | 0,398 | 0,411 | 67,2 |
+| limiar_0.3 | 5,74 | 634 | 0,385 | 0,764 | 0,512 | 53,1 |
+| limiar_0.7 | 5,45 | 618 | 0,543 | 0,796 | 0,645 | 60,5 |
+| sem_persistencia | 6,77 | 731 | 0,487 | 0,757 | 0,593 | 61,6 |
+| sem_cache_rejeitados | 12,28 | 1109 | 0,470 | 0,814 | 0,596 | 51,9 |
+| sem_reconf_histograma | 6,37 | 669 | 0,605 | 0,804 | 0,690 | 64,3 |
+| sem_busca_1o_frame | 4,54 | 288 | 0,516 | 0,785 | 0,622 | 70,4 |
+
+**Rodada 2, corrigindo o que a rodada 1 revelou** (`outputs/avaliacao_checa_fundo/`):
+
+| Experimento | IA % | Recortes | Precisão | Recall | F1 | FPS |
+|---|---|---|---|---|---|---|
+| base | 5,58 | 630 | 0,479 | 0,781 | 0,594 | 60,5 |
+| + checagem de fundo | 5,08 | 603 | 0,561 | 0,797 | 0,659 | 65,2 |
+| + checagem de fundo + limiar cheio | 4,97 | 592 | 0,641 | 0,779 | 0,704 | 71,1 |
+| KCF + checagem de fundo | 5,56 | 625 | 0,512 | 0,766 | 0,614 | 126,9 |
+| **KCF + checagem de fundo + limiar cheio** | **4,64** | **576** | **0,804** | **0,801** | **0,803** | **140,9** |
+
+F1 por vídeo, base contra a melhor configuração:
+
+| Vídeo | base | KCF + checagem + limiar cheio |
+|---|---|---|
+| campainha_cachorro | 0,333 | 0,431 |
+| campainha_golden | 0,180 | 0,718 |
+| golden_puppycam | 0,658 | 0,852 |
+| ring_mercy_gatos | 0,836 | 0,858 |
+| teste2 | 0,627 | 0,753 |
 
 **Principais achados:**
 
-1. **A tese se confirma:** a base chama a IA em **~6% dos frames**, com
-   F1 0,72 de concordância, e é **~8× mais rápida** que o gabarito (54 contra
-   6,7 FPS). Com KCF, F1 0,82 a ~17× a velocidade do gabarito.
-2. **KCF é a melhor mudança isolada:** F1 0,72 → 0,82 (sobretudo precisão,
-   0,63 → 0,80) e o dobro da velocidade. Melhorou em 3 dos 4 vídeos e empatou
-   no outro. Os outros ganhos (limiar 0,7, reconfirmação a cada 30) **não se
-   somam** ao do KCF: a combinação ficou igual ao KCF sozinho.
-3. **Cache de rejeitados é o filtro clássico que mais economiza:** sem ele, a
-   IA roda em 15% dos frames (2,5× mais) e o F1 não melhora.
-4. **Busca no primeiro frame:** responde por **metade dos recortes** (530 → 269
-   sem ela), mas sem ela o F1 cai de 0,72 para 0,65 (no vídeo do quarto, de
-   0,66 para 0,36: o cachorro já começa deitado). Observação para o texto: a
-   métrica "IA %" conta frames, e a busca é um frame só com centenas de
-   recortes; por isso **recortes** é a melhor medida de custo de IA.
-5. **Reconfirmação por histograma:** economiza IA (7,9% → 6,1%) com uma perda
-   pequena de F1 (0,75 → 0,72).
-6. **Frequência de reconfirmação:** 15 e 30 frames concordam mais que 45;
-   90 piora. Mais IA, mais concordância, como esperado, mas com ganho pequeno.
-7. **Fundo `media` (só técnicas de aula):** sozinho fica quase igual ao MOG2
-   (F1 0,71 contra 0,72), mas combinado com KCF e limiar 0,7 o recall cai
-   para 0,52. Os parâmetros interagem.
-8. **ResNet-50 não é "pior":** seus pesos (versão V2, treinada com *label
+1. **A tese se confirma:** a melhor configuração chama a IA em **4,6% dos
+   frames** (576 recortes contra 5.196 do gabarito, ~9× menos), concorda com
+   o gabarito em F1 0,80 e roda a **141 FPS contra 6,6** (~21× mais rápido).
+2. **Vídeos externos derrubaram a base** (F1 0,72 com 4 vídeos internos →
+   0,59 com os de campainha). Investigando o pior caso (`campainha_golden`,
+   precisão 0,11), achamos **tracks "zumbis"**: o cachorro ia embora e o
+   retângulo ficava no cenário vazio por ~225 frames. Causa: a reconfirmação
+   por histograma. A caixa vinda da máscara tem muito fundo, então as cores
+   mudam pouco quando o cachorro sai. **Correção clássica:** comparar a caixa
+   com o modelo de fundo (seção 2.7). Melhorou a concordância **e** reduziu a
+   IA.
+3. **Limiar de reconfirmação pela metade (0,25)** deixava enfeites brancos de
+   jardim serem reconfirmados como cachorro durante o vídeo inteiro (com KCF,
+   um track falso durou os 1.158 frames). Com o limiar cheio (0,5), some.
+4. **As correções interagem com o tracker:** com KCF, a checagem de fundo
+   sozinha não mudou nada (o problema ali era o limiar baixo), mas junto com
+   o limiar cheio levou ao melhor resultado. Por isso vale testar combinações
+   depois do "um fator de cada vez".
+5. **KCF** foi a melhor mudança isolada na rodada 1 e é ~2× mais rápido que o
+   CSRT.
+6. **Cache de rejeitados** é o filtro clássico que mais economiza: sem ele, a
+   IA roda em 12% dos frames (2,2× mais), sem ganho de concordância.
+7. **Busca no primeiro frame** gera metade dos recortes, mas é o que acha
+   cachorros que já começam parados. A métrica "IA %" conta frames, e a busca
+   é um frame só com centenas de recortes; por isso **recortes** mede melhor
+   o custo de IA.
+8. **Fundo `media`** (só técnicas de aula) ficou abaixo do MOG2 com os vídeos
+   externos (F1 0,53 contra 0,59; zero no `campainha_cachorro`), coerente com
+   o MOG2 tratar melhor mudanças de luz e sombra.
+9. **ResNet-50 não é "pior":** seus pesos (versão V2, treinada com *label
    smoothing*) dão probabilidades mais baixas para o mesmo cachorro (ex.:
-   0,50 e 0,61 contra 0,91 e 0,94 da ResNet-18), e os limiares calibrados
-   para a ResNet-18 (0,5, e 0,72 no primeiro frame) a cortam. No vídeo da
-   Ring, F1 0,0. Comparação justa exigiria recalibrar os limiares.
+   0,50 e 0,61 contra 0,91 e 0,94 da ResNet-18), e os limiares calibrados para
+   a ResNet-18 a cortam. Comparação justa exigiria recalibrar os limiares.
+10. **`campainha_cachorro` continua difícil** (F1 0,43): cachorro pequeno e
+    distante, contraluz; o próprio gabarito o detecta de forma intermitente.
 
-**Cuidados:** só 4 vídeos, e os parâmetros foram escolhidos olhando os mesmos
-vídeos em que foram medidos (resultado otimista; idealmente validar em vídeos
-separados). A precisão relativamente baixa da base inclui erros do próprio
-gabarito (ex.: cachorro encostado na lente, que o YOLO não detecta).
+**Validação em vídeos novos** (`outputs/avaliacao_validacao/`), sem nenhum
+ajuste feito neles:
+
+| Vídeo | Configuração | IA % | Precisão | Recall | F1 |
+|---|---|---|---|---|---|
+| cachorro_esperto | base | 13,8 | 0,466 | 0,764 | 0,579 |
+| cachorro_esperto | **KCF + checagem + limiar cheio** | 7,4 | **0,921** | **0,983** | **0,951** |
+| rottweiler_cctv | base | 9,1 | 0,245 | 0,061 | 0,098 |
+| rottweiler_cctv | KCF + checagem + limiar cheio | 9,7 | 0,255 | 0,061 | 0,098 |
+
+- No `cachorro_esperto`, a melhor configuração **se confirma num vídeo não
+  usado para ajustar** (F1 0,58 → 0,95, com metade da IA).
+- No `rottweiler_cctv`, **todas** as configurações falham, e o motivo é o
+  **classificador**, não a parte clássica: a máscara de movimento encontra o
+  cachorro em 15 de 19 amostras, mas a ResNet dá P(cachorro) mediana de
+  **0,16** (só 2 de 19 recortes ≥ 0,5). Um cachorro escuro visto de cima, por
+  câmera de segurança, é um ângulo raro no ImageNet. O YOLO (treinado no
+  COCO) reconhece. É o limite natural da abordagem e o principal argumento
+  para *fine-tuning* com recortes desse tipo de câmera.
+
+**Cuidados:** só 5 vídeos, e as correções foram desenvolvidas olhando os
+mesmos vídeos em que foram medidas (resultado otimista; o limiar de 5 da
+checagem de fundo foi calibrado no `campainha_golden`). Idealmente, validar a
+configuração final em vídeos novos. Parte dos "erros" é do gabarito (cachorro
+encostado na lente ou escondido, que o YOLO não detecta).
 
 ---
 
@@ -366,8 +434,13 @@ gabarito (ex.: cachorro encostado na lente, que o YOLO não detecta).
 - **Cachorro parado desde o início** só é achado pela busca no primeiro
   frame.
 - **Classificador pré-treinado:** a ResNet-18 confundiu ovelhas com raças
-  magras (whippet) e não reconheceu um cachorro pequeno, de costas e
-  borrado. Possível evolução: *fine-tuning* com recortes próprios.
+  magras (whippet), não reconheceu um cachorro pequeno, de costas e borrado,
+  e falhou num rottweiler visto de cima por câmera de segurança (P mediana
+  0,16, com a máscara encontrando o cachorro). O pipeline nunca é melhor que
+  o seu classificador. Possível evolução: *fine-tuning* com recortes próprios.
+- **Zoom ou mudança brusca de cena** (mesmo com câmera fixa): o modelo de
+  fundo fica inválido até reaprender (~20 s no MOG2, bem mais no `media`).
+  Não tratado; os vídeos usados não têm isso.
 - **Métrica relativa:** concordância com o YOLO, não acerto absoluto; poucos
   vídeos.
 

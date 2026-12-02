@@ -79,6 +79,10 @@ Filtros clássicos extras, todos para chamar a IA ainda menos:
   recorte (histograma HSV, distância de Bhattacharyya) ainda parecem as da
   última confirmação, a IA não é chamada. A cada 5 reconfirmações desse tipo,
   a IA é forçada a checar.
+- **Checagem de fundo vazio** (opção `reconfirm_checks_background`): antes
+  de aceitar o histograma, compara a caixa com o modelo de fundo. Se ela
+  estiver igual ao cenário vazio, o cachorro foi embora e a IA decide (evita
+  retângulos "zumbis" em cena vazia).
 - **Busca no primeiro frame:** para achar cachorros que já começam parados,
   a ResNet roda uma vez numa grade de janelas do frame 0 (ignorando áreas
   lisas pelo Laplaciano), e a caixa é refinada com GrabCut.

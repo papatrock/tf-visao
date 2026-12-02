@@ -81,6 +81,11 @@ class Config:
     classifier_model: str = "resnet18"
     # Probabilidade mínima (soma das 118 raças do ImageNet) para ser cachorro.
     dog_threshold: float = 0.5
+    # Na reconfirmação de um cachorro já rastreado, o limiar é multiplicado por
+    # este fator (0,5 = aceita metade, para vistas de costas/de cima). Cuidado:
+    # baixo demais deixa objetos parados parecidos com cachorro (enfeites
+    # brancos de jardim) serem reconfirmados para sempre.
+    reconfirm_threshold_factor: float = 0.5
     # Margem extra (fração do tamanho) em volta da região antes de recortar:
     # dá contexto suficiente para cachorros distantes sem englobar o frame todo.
     crop_margin: float = 0.2
@@ -102,6 +107,14 @@ class Config:
     motion_reanchor_iou: float = 0.35
     # Máximo de reconfirmações só com visão clássica antes de forçar 1 checagem na IA.
     max_classical_reconfirms: int = 5
+    # Antes de aceitar a reconfirmação por histograma, confere se a caixa ainda
+    # difere do modelo de fundo. Se estiver igual ao fundo vazio, o cachorro foi
+    # embora: o histograma enganaria (a caixa tem muito fundo, as cores mudam
+    # pouco) e a IA decide. Sem isso, tracks "zumbis" sobreviviam ~225 frames.
+    reconfirm_checks_background: bool = False
+    # Diferença média mínima (0-255) entre caixa e fundo para "ainda há algo ali".
+    # Calibrado: caixa vazia fica em ~3; com cachorro, em geral 7-30 (2026-12-01).
+    min_background_diff: float = 5.0
     # Quantas reconfirmações seguidas podem falhar antes de descartar o track.
     max_misses: int = 3
     # Fração máxima da máscara de movimento antes de considerar que a câmera mexeu

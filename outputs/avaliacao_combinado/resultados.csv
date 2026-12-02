@@ -1,0 +1,13 @@
+experimento,video,ia_pct,recortes,precisao,recall,f1,fps,tp,fp,fn
+base,golden_puppycam,5.15,120,0.521,0.891,0.658,43.3,546,501,67
+base,noturno_quarto_bebe,13.06,111,0.544,0.822,0.655,31.2,148,124,32
+base,ring_mercy_gatos,5.64,206,0.862,0.811,0.836,79.9,723,116,168
+base,teste2,4.91,93,0.481,0.901,0.627,38.8,191,206,21
+combinado,golden_puppycam,4.21,107,0.808,0.817,0.813,122.8,501,119,112
+combinado,noturno_quarto_bebe,16.39,120,0.813,0.822,0.818,64.2,148,34,32
+combinado,ring_mercy_gatos,5.75,205,0.917,0.778,0.842,148.0,693,63,198
+combinado,teste2,5.22,97,0.726,0.825,0.773,93.9,175,66,37
+combinado_media,golden_puppycam,14.7,216,0.882,0.852,0.866,68.7,522,70,91
+combinado_media,noturno_quarto_bebe,17.5,146,0.813,0.822,0.818,43.9,148,34,32
+combinado_media,ring_mercy_gatos,0.64,71,1.0,0.204,0.339,226.7,182,0,709
+combinado_media,teste2,3.01,82,0.736,0.632,0.68,123.6,134,48,78

@@ -158,6 +158,10 @@ class HybridPipeline:
             return False
         if not t.appearance_matches(frame, self.cfg.max_hist_distance):
             return False
+        if self.cfg.reconfirm_checks_background:
+            diff = self.motion.background_difference(t.box)
+            if diff is not None and diff < self.cfg.min_background_diff:
+                return False  # caixa igual ao fundo vazio: deixa a IA decidir
 
         best_motion = max(
             (b for b in motion_boxes if iou(b, t.box) >= self.cfg.motion_reanchor_iou),
@@ -340,7 +344,7 @@ class HybridPipeline:
         regions = [crop_region(b, cfg.crop_margin, cfg.min_crop_size, w, h) for b in boxes]
         # Tracks já confirmados toleram confiança menor na reconfirmação (ex.: vista de cima/costas).
         thresholds = (
-            [0.5 * cfg.dog_threshold] * len(to_reconfirm)
+            [cfg.reconfirm_threshold_factor * cfg.dog_threshold] * len(to_reconfirm)
             + [cfg.dog_threshold] * len(new_motion)
         )
 

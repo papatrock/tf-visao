@@ -58,6 +58,12 @@ EXPERIMENTOS: dict[str, dict] = {
     "sem_cache_rejeitados": {"rejected_ttl": 0},
     "sem_reconf_histograma": {"max_classical_reconfirms": 0},
     "sem_busca_1o_frame": {"init_first_frame": False},
+    # Reconfirmação por histograma checando se a caixa virou fundo vazio
+    "reconf_checa_fundo": {"reconfirm_checks_background": True},
+    "kcf_checa_fundo": {"tracker_type": "KCF", "reconfirm_checks_background": True},
+    "checa_fundo_limiar_cheio": {"reconfirm_checks_background": True, "reconfirm_threshold_factor": 1.0},
+    "kcf_checa_fundo_limiar_cheio": {"tracker_type": "KCF", "reconfirm_checks_background": True,
+                                     "reconfirm_threshold_factor": 1.0},
     # Combinação das mudanças que melhoraram sozinhas na 1ª rodada (2026-12-01)
     "combinado": {"tracker_type": "KCF", "dog_threshold": 0.7, "reconfirm_every": 30},
     "combinado_media": {"tracker_type": "KCF", "dog_threshold": 0.7, "reconfirm_every": 30,

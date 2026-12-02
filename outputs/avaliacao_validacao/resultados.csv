@@ -1,0 +1,7 @@
+experimento,video,ia_pct,recortes,precisao,recall,f1,fps,tp,fp,fn
+base,cachorro_esperto,13.83,75,0.466,0.764,0.579,14.2,136,156,42
+base,rottweiler_cctv,9.14,93,0.245,0.061,0.098,93.3,12,37,185
+tracker_kcf,cachorro_esperto,5.85,58,0.891,0.961,0.924,28.6,171,21,7
+tracker_kcf,rottweiler_cctv,9.71,95,0.255,0.061,0.098,119.8,12,35,185
+kcf_checa_fundo_limiar_cheio,cachorro_esperto,7.45,61,0.921,0.983,0.951,29.8,175,15,3
+kcf_checa_fundo_limiar_cheio,rottweiler_cctv,9.71,95,0.255,0.061,0.098,125.4,12,35,185
